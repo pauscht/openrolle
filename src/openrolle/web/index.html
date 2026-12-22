@@ -1,0 +1,617 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OpenRolle</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f5f5f7;
+      --card: #ffffff;
+      --fill: rgba(118, 118, 128, 0.12);   /* iOS tertiary fill */
+      --ink: #1d1d1f;
+      --ink-soft: #6e6e73;
+      --rule: rgba(60, 60, 67, 0.12);
+      --blue: #007aff;
+      --g-flat: #34c759;
+      --g-easy: #ffcc00;
+      --g-hard: #ff9500;
+      --g-steep: #ff3b30;
+      --g-down: #5ac8fa;
+      --rider: #1d1d1f;
+      --surface: #ffffff;
+      --track: #c7c7cc;
+      --track-done: #8e8e93;
+      --dot: #007aff;
+      --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 4px 16px rgba(0, 0, 0, 0.04);
+      --text: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
+      --display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", system-ui, sans-serif;
+      --rounded: ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #000000;
+        --card: #1c1c1e;
+        --surface: #1c1c1e;
+        --fill: rgba(118, 118, 128, 0.24);
+        --ink: #f5f5f7;
+        --ink-soft: #98989d;
+        --rule: rgba(84, 84, 88, 0.6);
+        --blue: #0a84ff;
+        --g-flat: #30d158;
+        --g-easy: #ffd60a;
+        --g-hard: #ff9f0a;
+        --g-steep: #ff453a;
+        --g-down: #64d2ff;
+        --rider: #ffffff;
+        --shadow: none;
+        --track: #48484a;
+        --track-done: #8e8e93;
+        --dot: #0a84ff;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font: 400 17px/1.47 var(--text);
+      letter-spacing: -0.01em;
+      -webkit-font-smoothing: antialiased;
+    }
+    main { max-width: 1100px; margin: 0 auto; padding: 18px 20px 24px; }
+
+    /* --- header ----------------------------------------------------------- */
+    header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    h1 { margin: 0; font: 700 28px/1.1 var(--display); letter-spacing: -0.02em; }
+    .route-name { color: var(--ink-soft); margin: 2px 0 0; font-size: 14px; }
+
+    button {
+      font: 600 17px/1 var(--text);
+      letter-spacing: -0.01em;
+      border: 0;
+      border-radius: 980px;
+      padding: 12px 24px;
+      cursor: pointer;
+      background: var(--blue);
+      color: #fff;
+      transition: transform 0.1s, opacity 0.15s;
+    }
+    button:active { transform: scale(0.97); }
+    button.secondary { background: var(--fill); color: var(--g-steep); }
+    button.plain { background: var(--fill); color: var(--ink); }
+    button:disabled { opacity: 0.35; cursor: not-allowed; transform: none; }
+    .ride-buttons { display: flex; gap: 8px; }
+
+    /* --- device status dots ------------------------------------------------ */
+    .device-dot {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 32px;
+      height: 32px;
+      padding: 0;
+      background: var(--fill);
+      border-radius: 50%;
+      border: none;
+      cursor: pointer;
+      transition: all 0.2s;
+      position: relative;
+    }
+    .device-dot:hover { transform: scale(1.1); }
+    .device-dot:active { transform: scale(0.95); }
+    .dot-indicator {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--g-steep);
+      transition: all 0.2s;
+    }
+    .device-dot.connected .dot-indicator {
+      background: var(--g-flat);
+      box-shadow: 0 0 8px rgba(48, 209, 88, 0.6);
+    }
+    .device-dot.disconnected .dot-indicator {
+      background: var(--g-steep);
+    }
+
+    /* --- end-of-ride dialog --------------------------------------------- */
+    dialog {
+      border: 0;
+      border-radius: 20px;
+      padding: 24px;
+      width: min(520px, calc(100vw - 32px));
+      background: var(--card);
+      color: var(--ink);
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+      text-align: center;
+    }
+    dialog::backdrop { background: rgba(0, 0, 0, 0.35); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+    dialog h2 { margin: 0; font: 600 20px/1.2 var(--display); }
+    dialog .summary { margin: 6px 0 0; font: 600 28px/1.2 var(--rounded); font-variant-numeric: tabular-nums; }
+    dialog .note { margin: 8px 0 18px; color: var(--ink-soft); font-size: 14px; }
+    dialog .actions { display: grid; gap: 8px; }
+    dialog .actions button { width: 100%; }
+    button:focus-visible, input:focus-visible { outline: 3px solid color-mix(in srgb, var(--blue) 50%, transparent); outline-offset: 2px; }
+
+    /* --- tabs ------------------------------------------------------------ */
+    .tab-bar {
+      display: flex;
+      margin: -24px -24px 16px -24px;
+      border-bottom: 1px solid var(--rule);
+      padding: 0;
+    }
+    .tab-button {
+      flex: 1;
+      padding: 12px 8px;
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: var(--ink-soft);
+      font-weight: 500;
+      font-size: 14px;
+      cursor: pointer;
+      transition: all 0.2s;
+      border-radius: 0;
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .tab-button[aria-selected="true"] {
+      color: var(--blue);
+      border-bottom-color: var(--blue);
+    }
+    .tab-button:hover { color: var(--ink); }
+    .device-tab {
+      display: none;
+    }
+    .device-tab.active {
+      display: block;
+    }
+    .device-status-info {
+      margin-bottom: 16px;
+      padding: 12px 16px;
+      background: var(--fill);
+      border-radius: 8px;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+    .device-status-info p {
+      margin: 0;
+    }
+
+    .card {
+      background: var(--card);
+      border-radius: 18px;
+      box-shadow: var(--shadow);
+    }
+
+    /* --- banner ------------------------------------------------------------ */
+    .banner {
+      margin: 0 0 16px;
+      padding: 12px 18px;
+      border-radius: 14px;
+      background: color-mix(in srgb, var(--g-flat) 16%, var(--card));
+      color: var(--ink);
+      font-weight: 600;
+    }
+    .banner.error { background: color-mix(in srgb, var(--g-steep) 16%, var(--card)); }
+    [hidden] { display: none !important; }
+
+    /* --- map + profile ------------------------------------------------------ */
+    .map { padding: 14px 20px 10px; }
+    .map-wrap { position: relative; margin-top: 4px; }
+    #map { display: block; width: 100%; height: clamp(220px, 42vh, 460px); }
+    .profile {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      width: min(300px, 45%);
+      padding: 6px 8px;
+      border-radius: 12px;
+      background: color-mix(in srgb, var(--card) 82%, transparent);
+      -webkit-backdrop-filter: blur(12px) saturate(1.4);
+      backdrop-filter: blur(12px) saturate(1.4);
+      box-shadow: 0 0 0 1px var(--rule), 0 4px 14px rgba(0, 0, 0, 0.08);
+    }
+    .profile-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+    .profile-head h2 { margin: 0; font: 600 18px/1.2 var(--display); }
+    #progress { color: var(--ink-soft); font: 500 15px var(--rounded); font-variant-numeric: tabular-nums; }
+    #profile { display: block; width: 100%; height: 70px; }
+
+    /* --- live values -------------------------------------------------------- */
+    .live {
+      display: grid;
+      grid-template-columns: 1.3fr repeat(4, 1fr);
+      gap: 10px;
+      margin: 10px 0 0;
+    }
+    .metric { padding: 12px 16px 14px; }
+    .metric dt { color: var(--ink-soft); font-size: 14px; font-weight: 500; }
+    .metric dd {
+      margin: 4px 0 0;
+      font: 600 34px/1 var(--rounded);
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+    }
+    .metric dd small { font: 500 15px var(--rounded); color: var(--ink-soft); margin-left: 4px; letter-spacing: 0; }
+    .metric.grade dd { font-size: 42px; color: var(--grade-color, var(--ink)); transition: color 0.4s; }
+    .metric.grade dd small { color: inherit; opacity: 0.6; }
+    .metric .sub { color: var(--ink-soft); font-size: 12px; margin-top: 6px; }
+
+    /* --- power controls ----------------------------------------------------- */
+    .power {
+      margin-top: 10px;
+      padding: 12px 20px 14px;
+      display: grid;
+      grid-template-columns: auto auto 1fr;
+      gap: 8px 28px;
+      align-items: end;
+    }
+    .field label { display: block; color: var(--ink-soft); font-size: 14px; font-weight: 500; margin-bottom: 6px; }
+
+    .segmented { display: inline-flex; padding: 2px; border-radius: 9px; background: var(--fill); }
+    .segmented button {
+      border-radius: 7px;
+      padding: 7px 16px;
+      background: transparent;
+      color: var(--ink);
+      font-size: 15px;
+      font-weight: 500;
+    }
+    .segmented button[aria-pressed="true"] {
+      background: var(--card);
+      font-weight: 600;
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.12), 0 3px 1px rgba(0, 0, 0, 0.04);
+    }
+    @media (prefers-color-scheme: dark) {
+      .segmented button[aria-pressed="true"] { background: #636366; }
+    }
+
+    input[type="number"] {
+      font: 600 18px var(--rounded);
+      width: 100px;
+      padding: 6px 10px;
+      border: 0;
+      border-radius: 10px;
+      background: var(--fill);
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+    }
+    .slider-row { display: flex; align-items: center; gap: 16px; }
+    input[type="range"] { flex: 1; accent-color: var(--blue); min-width: 120px; }
+    .slider-value { font: 600 22px var(--rounded); min-width: 76px; text-align: right; font-variant-numeric: tabular-nums; }
+    .hint { grid-column: 1 / -1; color: var(--ink-soft); margin: 0; font-size: 13px; max-width: 80ch; }
+    .is-disabled { opacity: 0.35; }
+
+    @media (max-width: 760px) {
+      main { padding: 14px 16px 24px; }
+      .live { grid-template-columns: 1fr 1fr; }
+      .metric.grade { grid-column: 1 / -1; }
+      .metric dd { font-size: 28px; }
+      .power { grid-template-columns: 1fr; }
+      #map { height: 240px; }
+      .profile { position: static; width: auto; margin-top: 8px; box-shadow: none; background: var(--fill); }
+    }
+    /* --- heart rate display -------------------------------------------------- */
+    .heart-rate {
+      padding: 20px;
+      margin-bottom: 10px;
+    }
+    .hrf-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .hrf-icon {
+      font-size: 24px;
+      animation: pulse 1.5s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.7; transform: scale(1.05); }
+    }
+    .hrf-header h2 {
+      margin: 0;
+      font: 600 18px/1.2 var(--display);
+      color: var(--ink);
+    }
+
+    .hrf-main {
+      display: grid;
+      grid-template-columns: 1fr 1.8fr;
+      gap: 24px;
+      align-items: center;
+    }
+
+    .hrf-value {
+      text-align: center;
+      padding: 16px;
+      background: var(--fill);
+      border-radius: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+    .hrf-bpm {
+      font: 700 48px/1 var(--rounded);
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink);
+      transition: color 0.3s ease;
+    }
+    .hrf-unit {
+      font: 500 13px/1 var(--text);
+      color: var(--ink-soft);
+      letter-spacing: 0.5px;
+    }
+    .hrf-bpm.zone-rest { color: #34c759; }     /* grün */
+    .hrf-bpm.zone-easy { color: #ffcc00; }     /* gelb */
+    .hrf-bpm.zone-threshold { color: #ff9500; } /* orange */
+    .hrf-bpm.zone-vo2 { color: #ff3b30; }      /* rot */
+    .hrf-bpm.zone-anaerobic { color: #ff3b30; } /* rot */
+    .hrf-bpm.zone-disconnected { color: #6e6e73; } /* grau */
+
+    .hrf-zone-info {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .hrf-zone-name {
+      font: 600 15px/1.2 var(--text);
+      color: var(--ink);
+      text-transform: capitalize;
+    }
+
+    .hrf-zone-bar {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .hrf-zone-track {
+      position: relative;
+      height: 20px;
+      background: var(--fill);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .hrf-zone-fill {
+      position: absolute;
+      height: 100%;
+      left: 0;
+      border-radius: 10px;
+      transition: all 0.4s ease;
+      background: linear-gradient(90deg, #34c759, #ffcc00, #ff9500, #ff3b30);
+    }
+    .hrf-zone-marker {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 3px;
+      height: 100%;
+      background: var(--ink);
+      transition: left 0.4s ease;
+      border-radius: 1.5px;
+      z-index: 2;
+    }
+
+    .hrf-zone-labels {
+      display: flex;
+      justify-content: space-between;
+      font: 500 12px/1 var(--text);
+      color: var(--ink-soft);
+      letter-spacing: -0.01em;
+    }
+
+    .hrf-zone-percent {
+      font: 500 13px/1 var(--text);
+      color: var(--ink-soft);
+    }
+
+    .hrf-trend {
+      font: 500 14px/1.4 var(--text);
+      color: var(--ink-soft);
+    }
+
+    @media (max-width: 760px) {
+      .hrf-main {
+        grid-template-columns: 1fr;
+        gap: 16px;
+      }
+      .hrf-value {
+        padding: 12px;
+      }
+      .hrf-bpm {
+        font-size: 42px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .hrf-icon { animation: none; }
+      .hrf-bpm, .hrf-zone-marker, .hrf-zone-fill { transition: none; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>OpenRolle</h1>
+      <p class="route-name">Simulierter Van Rysel D500 (max. 12 %)</p>
+    </div>
+    <div style="display: flex; gap: 12px; align-items: flex-end;">
+      <div class="device-status" style="display: flex; gap: 8px; align-items: center;">
+        <button id="trainer-status" class="device-dot disconnected" title="Trainer" data-device="trainer">
+          <span class="dot-indicator"></span>
+        </button>
+        <button id="hr-status" class="device-dot disconnected" title="Herzfrequenz" data-device="hr">
+          <span class="dot-indicator"></span>
+        </button>
+        <button id="cadence-status" class="device-dot disconnected" title="Drehzahl" data-device="cadence">
+          <span class="dot-indicator"></span>
+        </button>
+      </div>
+      <div class="ride-buttons">
+        <button id="start">Fahrt starten</button>
+        <button id="pause" hidden>Pausieren</button>
+        <button id="resume" hidden>Weiterfahren</button>
+        <button id="end" class="secondary" hidden>Beenden</button>
+      </div>
+    </div>
+  </header>
+
+  <p id="banner" class="banner" hidden></p>
+
+  <section class="card map" aria-labelledby="route-title">
+    <div class="profile-head">
+      <h2 id="route-title">Strecke</h2>
+      <span id="progress">0,00 von 0,00 km</span>
+    </div>
+    <div class="map-wrap">
+    <canvas id="map" role="img" aria-label="Streckenverlauf mit deiner Position"></canvas>
+    <div class="profile" aria-label="Höhenprofil">
+      <canvas id="profile"></canvas>
+    </div>
+    </div>
+  </section>
+
+  <section class="card heart-rate">
+    <div class="hrf-header">
+      <span class="hrf-icon">❤️</span>
+      <h2>Herzfrequenz</h2>
+    </div>
+
+    <div class="hrf-main">
+      <div class="hrf-value">
+        <span id="hrf-current" class="hrf-bpm">—</span>
+        <span class="hrf-unit">BPM</span>
+      </div>
+
+      <div class="hrf-zone-info">
+        <div class="hrf-zone-name" id="hrf-zone-name">—</div>
+        <div class="hrf-zone-bar">
+          <div class="hrf-zone-track">
+            <div id="hrf-zone-fill" class="hrf-zone-fill"></div>
+            <div id="hrf-zone-marker" class="hrf-zone-marker"></div>
+          </div>
+          <div class="hrf-zone-labels">
+            <span>60</span>
+            <span>100</span>
+            <span>130</span>
+            <span>160</span>
+            <span>180</span>
+          </div>
+        </div>
+        <div class="hrf-zone-percent" id="hrf-zone-percent">—</div>
+      </div>
+
+      <div class="hrf-trend" id="hrf-trend">—</div>
+    </div>
+  </section>
+
+  <dl class="live">
+    <div class="card metric grade">
+      <dt>Steigung am Trainer</dt>
+      <dd id="grade">0,0<small>%</small></dd>
+      <div class="sub" id="target">Strecke: 0,0 %</div>
+    </div>
+    <div class="card metric"><dt>Leistung</dt><dd id="power">0<small>W</small></dd></div>
+    <div class="card metric"><dt>Geschwindigkeit</dt><dd id="speed">0,0<small>km/h</small></dd></div>
+    <div class="card metric"><dt>Trittfrequenz</dt><dd id="cadence">0<small>U/min</small></dd></div>
+    <div class="card metric"><dt>Fahrzeit</dt><dd id="elapsed">0:00</dd></div>
+  </dl>
+
+  <section class="card power" aria-label="Deine Leistung">
+    <div class="field">
+      <label id="mode-label">Leistung</label>
+      <div class="segmented" role="group" aria-labelledby="mode-label">
+        <button type="button" data-mode="auto" aria-pressed="true">Auto (FTP)</button>
+        <button type="button" data-mode="manual" aria-pressed="false">Manuell</button>
+      </div>
+    </div>
+    <div class="field" id="ftp-field">
+      <label for="ftp">FTP in Watt</label>
+      <input id="ftp" type="number" min="50" max="600" step="5" value="200">
+    </div>
+    <div class="field" id="slider-field">
+      <label for="manual">Leistung (manuell)</label>
+      <div class="slider-row">
+        <input id="manual" type="range" min="0" max="600" step="5" value="150">
+        <span class="slider-value" id="manual-value">150 W</span>
+      </div>
+    </div>
+    <p class="hint" id="hint"></p>
+  </section>
+</main>
+<dialog id="end-dialog" aria-labelledby="end-title">
+  <h2 id="end-title">Fahrt beenden</h2>
+  <p class="summary" id="end-summary"></p>
+  <p class="note">Speichern kommt in einer späteren Version. Bis dahin wird die Fahrt nur verworfen.</p>
+  <div class="actions">
+    <button id="end-save" disabled>Speichern</button>
+    <button id="end-discard" class="secondary">Verwerfen</button>
+    <button id="end-cancel" class="plain">Weiter pausieren</button>
+  </div>
+</dialog>
+
+<dialog id="devices-dialog" aria-labelledby="devices-title">
+  <h2 id="devices-title">Geräte verbinden</h2>
+
+  <div class="tab-bar">
+    <button class="tab-button" data-tab="trainer" aria-selected="true">Trainer</button>
+    <button class="tab-button" data-tab="hr" aria-selected="false">HF-Sensor</button>
+    <button class="tab-button" data-tab="cadence" aria-selected="false">Drehzahl</button>
+  </div>
+
+  <!-- Trainer Tab -->
+  <div id="trainer-tab" class="device-tab active">
+    <div class="device-status-info">
+      Status: <strong id="trainer-info-status">Getrennt</strong><br>
+      Gerät: <strong id="trainer-info-device">-</strong>
+    </div>
+    <button id="trainer-scan-btn" class="plain" style="width: 100%; margin-bottom: 12px;">Verfügbare Geräte scannen</button>
+    <div id="trainer-devices" style="max-height: 280px; overflow-y: auto; border: 1px solid var(--rule); border-radius: 8px; margin-bottom: 16px;"></div>
+    <button id="trainer-disconnect-btn" class="secondary" style="width: 100%;">Trennen</button>
+  </div>
+
+  <!-- HR Monitor Tab -->
+  <div id="hr-tab" class="device-tab">
+    <div class="device-status-info">
+      Status: <strong id="hr-info-status">Getrennt</strong><br>
+      Gerät: <strong id="hr-info-device">-</strong>
+    </div>
+    <button id="hr-scan-btn" class="plain" style="width: 100%; margin-bottom: 12px;">Verfügbare Geräte scannen</button>
+    <div id="hr-devices" style="max-height: 280px; overflow-y: auto; border: 1px solid var(--rule); border-radius: 8px; margin-bottom: 16px;"></div>
+    <button id="hr-disconnect-btn" class="secondary" style="width: 100%;">Trennen</button>
+  </div>
+
+  <!-- Cadence Tab -->
+  <div id="cadence-tab" class="device-tab">
+    <div class="device-status-info">
+      Status: <strong id="cadence-info-status">Getrennt</strong><br>
+      Gerät: <strong id="cadence-info-device">-</strong>
+    </div>
+    <button id="cadence-scan-btn" class="plain" style="width: 100%; margin-bottom: 12px;">Verfügbare Geräte scannen</button>
+    <div id="cadence-devices" style="max-height: 280px; overflow-y: auto; border: 1px solid var(--rule); border-radius: 8px; margin-bottom: 16px;"></div>
+    <button id="cadence-disconnect-btn" class="secondary" style="width: 100%;">Trennen</button>
+  </div>
+
+  <button id="devices-close-btn" class="plain" style="width: 100%; margin-top: 8px;">Schließen</button>
+</dialog>
+
+<script src="/static/app.js?v=2"></script>
+</body>
+</html>

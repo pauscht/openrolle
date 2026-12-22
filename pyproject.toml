@@ -1,0 +1,36 @@
+[project]
+name = "openrolle"
+version = "0.1.0"
+description = "Open-source indoor trainer controller: GPX grade -> FTMS trainer"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [
+    { name = "Tobias Pausch", email = "91907110+pauscht@users.noreply.github.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "bleak>=0.21.0",
+    "fastapi>=0.162.2",
+    "uvicorn[standard]>=0.54.0",
+    "sqlalchemy>=2.0.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.7,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "httpx>=0.28.1",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.4.1.post1",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+[project.scripts]
+openrolle = "openrolle.server.__main__:main"

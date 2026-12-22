@@ -1,0 +1,28 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+dist/
+build/
+
+# Local data
+*.db
+*.sqlite
+.env
+.env.*
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+
+# Claude / AI tooling (personal, not part of the project)
+.claude/
+CLAUDE.md
+CLAUDE.local.md
+.superpowers/
+
+# Generated codebase map
+floorplan/
